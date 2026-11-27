@@ -20,7 +20,7 @@ decorators: decorator+
 decorated: decorators (classdef | funcdef | async_funcdef)
 
 async_funcdef: "async" funcdef
-funcdef: "def" name "(" [parameters] ")" ["->" type_expr] ":" suite
+funcdef: "def" name [generics] "(" [parameters] ")" ["->" type_expr] ":" suite
 parameters: paramvalue ("," paramvalue)* ["," SLASH ("," paramvalue)*] ["," [starparams | kwparams]]
           | starparams
           | kwparams
@@ -159,10 +159,12 @@ suite: simple_stmt | _NEWLINE _INDENT stmt+ _DEDENT
      | assign_expr
 
 ?type_expr: test
-          | "&" "mut" type_expr   -> ref_mut_type
-          | "&" type_expr         -> ref_type
-          | "*" "mut" type_expr   -> ptr_mut_type
-          | "*" "const" type_expr -> ptr_const_type
+          | "&" LIFETIME "mut" type_expr -> ref_lt_mut_type
+          | "&" LIFETIME type_expr       -> ref_lt_type
+          | "&" "mut" type_expr          -> ref_mut_type
+          | "&" type_expr                -> ref_type
+          | "*" "mut" type_expr          -> ptr_mut_type
+          | "*" "const" type_expr        -> ptr_const_type
 
 assign_expr: name ":=" test
 
@@ -257,6 +259,8 @@ kwargs: "**" test ("," argvalue)*
 
 ?argvalue: test ("=" test)?
 
+generics: "<" LIFETIME ("," LIFETIME)* ">"
+LIFETIME.2: /'[A-Za-z_]\w*(?!['\w])/
 
 comprehension{comp_result}: comp_result comp_fors [comp_if]
 comp_fors: comp_for+

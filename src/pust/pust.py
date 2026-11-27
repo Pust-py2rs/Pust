@@ -19,7 +19,7 @@ def find_variadic(tree):
     result = {}
     for node in tree.iter_subtrees():
         if node.data == "funcdef":
-            name, params = node.children[0].children[0], node.children[1]
+            name, params = node.children[0].children[0], node.children[2]
             if params is None:
                 continue
             kinds = [c.data for c in params.children if isinstance(c, Tree)]
@@ -112,6 +112,9 @@ class Pust(Transformer):
     def ref_mut_type(self, t):    return f"&mut {t}"
     def ptr_mut_type(self, t):    return f"*mut {t}"
     def ptr_const_type(self, t):  return f"*const {t}"
+    
+    def ref_lt_type(self, lt, t):      return f"&{lt} {t}"
+    def ref_lt_mut_type(self, lt, t):  return f"&{lt} mut {t}"
     def list(self, *items):
         return "[" + ", ".join(map(str, items)) + "]"
     # ---------- arithmetic ----------
@@ -185,15 +188,12 @@ class Pust(Transformer):
 
     # ---------- FUNC ----------
 
-    def funcdef(self, name, args, returntype, code):
-        if args == None:
-            args = ""
+    def funcdef(self, name, generics, params, ret, body):    # generics eklendi
+        r = f" -> {ret}" if ret else ""
+        return f"fn {name}{generics or ''}({params or ''}){r} {{\n{indent(body)}\n}}"
 
-        if returntype == None:
-            returntype = ""
-        else:
-            return f"fn {name}({args}) -> {returntype}" + "{\n" + f"{code}" + "\n}"
-        return f"fn {name}({args})" + "{\n" + f"{code}" + "\n}"
+    def generics(self, *lifetimes):
+        return "<" + ", ".join(map(str, lifetimes)) + ">"
 
     def expr_stmt(self, val):
         return f"{val};"
@@ -245,6 +245,8 @@ class Pust(Transformer):
 
 
 code = """
+def  pick<'a>(a: &'a str, b: &'a str) -> &'a str:
+    return b
 def add(a: i32, b: i32) -> i32:
     return a + b
 
