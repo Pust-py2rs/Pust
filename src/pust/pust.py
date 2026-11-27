@@ -101,10 +101,19 @@ class Pust(Transformer):
 
     def number(self, n):
         return str(n)
+    
+    def string(self,string):
+        return string
 
     def getitem(self,name,index):
         return f"{name}[{index}]"
 
+    def ref_type(self, t):        return f"&{t}"
+    def ref_mut_type(self, t):    return f"&mut {t}"
+    def ptr_mut_type(self, t):    return f"*mut {t}"
+    def ptr_const_type(self, t):  return f"*const {t}"
+    def list(self, *items):
+        return "[" + ", ".join(map(str, items)) + "]"
     # ---------- arithmetic ----------
 
     def arith_expr(self, *c):
@@ -187,7 +196,7 @@ class Pust(Transformer):
         return f"fn {name}({args})" + "{\n" + f"{code}" + "\n}"
 
     def expr_stmt(self, val):
-        return val
+        return f"{val};"
 
     def funccall(self, name, args=None):
         args = args or []
@@ -224,6 +233,9 @@ class Pust(Transformer):
     # ---------- external features ----------
     def loop_stmt(self, body):
         return f"loop {{\n{indent(body)}\n}}"
+    
+    def macrocall(self, name, args=None):
+        return f"{name}!({', '.join(map(str, args or []))})"
 
     # ---------- fallback / missing rules ----------
 
@@ -233,24 +245,23 @@ class Pust(Transformer):
 
 
 code = """
+def add(a: i32, b: i32) -> i32:
+    return a + b
+
+def sum_all(first: i64, *rest: i64) -> i64:
+    return first + rest[0]
+
 def main():
     x: i32 = 10
-    y: i32 = 20
-
-    if x == 10 or y == 20:
-        x = 2 | 4
-        y = x & y
-        x = y ^ x * 2
-        y = (x >> 2) ^ y << x
-        x = y * 2
-        y = 2+2*2
-    test(0xBEEF,1,2,3,4)
-    loop:
-        x = x + x
-
-
-def test(b:i64,c:i64,*d:u64) -> i64:
-    return a + b * d[0 + 1]
+    y: i32 = add(x, 5)
+    name: &str = "pust"
+    letter: char = 'a'
+    if x == 10:
+        y = y * 2
+    else:
+        y = 0
+    total: i64 = sum_all(1, 2, 3)
+    println!("{} {} {} {}", y, name, letter, total)
 """
 tree = parser.parse(code)
 p = Pust(variadic=find_variadic(tree))

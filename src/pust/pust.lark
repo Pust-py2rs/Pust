@@ -20,8 +20,7 @@ decorators: decorator+
 decorated: decorators (classdef | funcdef | async_funcdef)
 
 async_funcdef: "async" funcdef
-funcdef: "def" name "(" [parameters] ")" ["->" test] ":" suite
-
+funcdef: "def" name "(" [parameters] ")" ["->" type_expr] ":" suite
 parameters: paramvalue ("," paramvalue)* ["," SLASH ("," paramvalue)*] ["," [starparams | kwparams]]
           | starparams
           | kwparams
@@ -34,7 +33,7 @@ poststarparams: ("," paramvalue)* ["," kwparams]
 kwparams: "**" typedparam ","?
 
 ?paramvalue: typedparam ("=" test)?
-?typedparam: name (":" test)?
+?typedparam: name (":" type_expr)?
 
 
 lambdef: "lambda" [lambda_params] ":" test
@@ -53,7 +52,7 @@ lambda_kwparams: "**" name ","?
 expr_stmt: testlist_star_expr
 assign_stmt: annassign | augassign | assign
 
-annassign: testlist_star_expr ":" test ["=" test]
+annassign: testlist_star_expr ":" type_expr ["=" test]
 assign: testlist_star_expr ("=" (yield_expr|testlist_star_expr))+
 augassign: testlist_star_expr augassign_op (yield_expr|testlist)
 !augassign_op: "+=" | "-=" | "*=" | "@=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" | "**=" | "//="
@@ -159,6 +158,12 @@ suite: simple_stmt | _NEWLINE _INDENT stmt+ _DEDENT
      | lambdef
      | assign_expr
 
+?type_expr: test
+          | "&" "mut" type_expr   -> ref_mut_type
+          | "&" type_expr         -> ref_type
+          | "*" "mut" type_expr   -> ptr_mut_type
+          | "*" "const" type_expr -> ptr_const_type
+
 assign_expr: name ":=" test
 
 ?test_nocond: or_test | lambdef_nocond
@@ -193,6 +198,7 @@ AWAIT: "await"
 
 ?atom_expr: atom_expr "(" [arguments] ")"      -> funccall
           | atom_expr "[" subscriptlist "]"  -> getitem
+          | name "!" "(" [arguments] ")"       -> macrocall
           | atom_expr "." name               -> getattr
           | atom
 
