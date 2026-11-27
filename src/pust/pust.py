@@ -101,22 +101,34 @@ class Pust(Transformer):
 
     def number(self, n):
         return str(n)
-    
-    def string(self,string):
+
+    def string(self, string):
         return string
 
-    def getitem(self,name,index):
+    def getitem(self, name, index):
         return f"{name}[{index}]"
 
-    def ref_type(self, t):        return f"&{t}"
-    def ref_mut_type(self, t):    return f"&mut {t}"
-    def ptr_mut_type(self, t):    return f"*mut {t}"
-    def ptr_const_type(self, t):  return f"*const {t}"
-    
-    def ref_lt_type(self, lt, t):      return f"&{lt} {t}"
-    def ref_lt_mut_type(self, lt, t):  return f"&{lt} mut {t}"
+    def ref_type(self, t):
+        return f"&{t}"
+
+    def ref_mut_type(self, t):
+        return f"&mut {t}"
+
+    def ptr_mut_type(self, t):
+        return f"*mut {t}"
+
+    def ptr_const_type(self, t):
+        return f"*const {t}"
+
+    def ref_lt_type(self, lt, t):
+        return f"&{lt} {t}"
+
+    def ref_lt_mut_type(self, lt, t):
+        return f"&{lt} mut {t}"
+
     def list(self, *items):
         return "[" + ", ".join(map(str, items)) + "]"
+
     # ---------- arithmetic ----------
 
     def arith_expr(self, *c):
@@ -188,7 +200,7 @@ class Pust(Transformer):
 
     # ---------- FUNC ----------
 
-    def funcdef(self, name, generics, params, ret, body):    # generics eklendi
+    def funcdef(self, name, generics, params, ret, body):  # generics eklendi
         r = f" -> {ret}" if ret else ""
         return f"fn {name}{generics or ''}({params or ''}){r} {{\n{indent(body)}\n}}"
 
@@ -233,7 +245,7 @@ class Pust(Transformer):
     # ---------- external features ----------
     def loop_stmt(self, body):
         return f"loop {{\n{indent(body)}\n}}"
-    
+
     def macrocall(self, name, args=None):
         return f"{name}!({', '.join(map(str, args or []))})"
 
