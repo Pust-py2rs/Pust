@@ -4,7 +4,7 @@
 
 from lark import Lark, Transformer, Tree, v_args
 from lark.indenter import PythonIndenter
-
+import subprocess
 parser = Lark.open(
     "pust.lark",
     rel_to=__file__,
@@ -31,6 +31,8 @@ def find_variadic(tree):
                 result[str(name)] = len(kinds) - 1
     return result
 
+def check():
+    raise NotImplementedError
 
 RUST_CMP = {"<": "<", ">": ">", "==": "==", ">=": ">=", "<=": "<=", "!=": "!="}
 
@@ -52,7 +54,7 @@ class Pust(Transformer):
                     result = f"{result} {c[i]} {c[i + 1]}"
                 return result
             except IndexError:
-                print(f"Out of Index using safe mod: {c}")
+                #print(f"Out of Index using safe mod: {c}")
                 result = c[0]
                 for i in range(1, len(c)):
                     result = f"{result} {c[i]}"
@@ -76,7 +78,7 @@ class Pust(Transformer):
     # ---------- assignment ----------
 
     def annassign(self, target, type_, val):
-        if val is None:  # x: i32  (değersiz bildirim)
+        if val is None:
             return f"let mut {target}: {type_};"
         return f"let mut {target}: {type_} = {val};"
 
@@ -204,7 +206,7 @@ class Pust(Transformer):
 
     # ---------- FUNC ----------
 
-    def funcdef(self, name, generics, params, ret, body):  # generics eklendi
+    def funcdef(self, name, generics, params, ret, body):
         r = f" -> {ret}" if ret else ""
         return f"fn {name}{generics or ''}({params or ''}){r} {{\n{indent(body)}\n}}"
 
@@ -261,6 +263,8 @@ class Pust(Transformer):
 
 
 code = """
+
+
 def  pick<'a>(a: &'a str, b: &'a str) -> &'a str:
     return b
 def add(a: i32, b: i32) -> i32:
@@ -272,6 +276,8 @@ def sum_all(first: i64, *rest: i64) -> i64:
 def main():
     x: i32 = 10
     y: i32 = add(x, 5)
+    z: i32 = i.x
+    time.sleep(1)
     name: &str = "pust"
     letter: char = 'a'
     if x == 10:
