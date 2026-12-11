@@ -4,7 +4,7 @@
 
 from lark import Lark, Transformer, Tree, v_args
 from lark.indenter import PythonIndenter
-import subprocess
+
 parser = Lark.open(
     "pust.lark",
     rel_to=__file__,
@@ -31,21 +31,15 @@ def find_variadic(tree):
                 result[str(name)] = len(kinds) - 1
     return result
 
+
 def check():
     raise NotImplementedError
+
 
 RUST_CMP = {"<": "<", ">": ">", "==": "==", ">=": ">=", "<=": "<=", "!=": "!="}
 
 
-@v_args(inline=True)
-class Pust(Transformer):
-    def __init__(self, variadic=None) -> None:
-        super().__init__()
-        self.missings = {}
-        self.variadic = variadic or {}
-
-    # ---------- helpers ----------
-
+class helpersMixin:
     def chain(self, *c, mode=0):
         if mode == 0:
             try:
@@ -54,7 +48,6 @@ class Pust(Transformer):
                     result = f"{result} {c[i]} {c[i + 1]}"
                 return result
             except IndexError:
-                #print(f"Out of Index using safe mod: {c}")
                 result = c[0]
                 for i in range(1, len(c)):
                     result = f"{result} {c[i]}"
@@ -75,8 +68,9 @@ class Pust(Transformer):
     def notimp(self, msg):
         raise NotImplementedError(msg)
 
-    # ---------- assignment ----------
 
+@v_args(inline=True)
+class assignmentMixin(Transformer):
     def annassign(self, target, type_, val):
         if val is None:
             return f"let mut {target}: {type_};"
@@ -89,16 +83,18 @@ class Pust(Transformer):
         *target, val = c
         return "\n".join(f"{h} = {val};" for h in target)
 
-    # ---------- file / suite ----------
 
+@v_args(inline=True)
+class fileandSuiteMixin(Transformer):
     def file_input(self, *s):
         return "\n".join(map(str, s))
 
     def suite(self, *stmts):
         return "\n".join(map(str, stmts))
 
-    # ---------- identifiers / literals ----------
 
+@v_args(inline=True)
+class identifierLandLiteralMixin(Transformer):
     def var(self, n):
         return n
 
@@ -135,19 +131,24 @@ class Pust(Transformer):
     def list(self, *items):
         return "[" + ", ".join(map(str, items)) + "]"
 
-    # ---------- arithmetic ----------
 
+@v_args(inline=True)
+class arithmeticMixin(helpersMixin, Transformer):
     def arith_expr(self, *c):
-        return f"({self.chain(*c)})"  # +  -
+        return f"({self.chain(*c)})"
 
     def term(self, *c):
-        return f"({self.chain(*c)})"  # *  /  %  //
+        return f"({self.chain(*c)})"
+
+    def shift_expr(self, *c):
+        return f"({self.chain(*c)})"
 
     def power(self, val, val2):
         self.notimp("\n' ** ' ( power )\n has no direct equivalent")
 
-    # ---------- BITWISE ----------
 
+@v_args(inline=True)
+class bitwiseMixin(Transformer):
     def or_expr(self, val, val2):
         return f"{val} | {val2}"
 
@@ -157,12 +158,9 @@ class Pust(Transformer):
     def xor_expr(self, val, val2):
         return f"{val} ^ {val2}"
 
-    # ---------- SHIFT ----------
-    def shift_expr(self, *c):
-        return f"({self.chain(*c)})"
 
-    # ---------- logical operators ----------
-
+@v_args(inline=True)
+class logicMixin(Transformer):
     def not_test(self, val):
         return f"!{val}"
 
@@ -172,8 +170,9 @@ class Pust(Transformer):
     def or_test(self, val, val2):
         return f"{val} || {val2}"
 
-    # ---------- comparisons ----------
 
+@v_args(inline=True)
+class comparisonMixin(helpersMixin, Transformer):
     def comp_op(self, *ops):
         op = " ".join(map(str, ops))
         if op not in RUST_CMP:
@@ -190,8 +189,9 @@ class Pust(Transformer):
             return parts[0]
         return " && ".join(f"({p})" for p in parts)
 
-    # ---------- if / elif / else ----------
 
+@v_args(inline=True)
+class controlFlowMixin(Transformer):
     def elif_(self, condition, body):
         return f" else if {condition} {{\n{indent(body)}\n}}"
 
@@ -204,7 +204,15 @@ class Pust(Transformer):
             out += f" else {{\n{indent(else_body)}\n}}"
         return out
 
-    # ---------- FUNC ----------
+    def loop_stmt(self, body):
+        return f"loop {{\n{indent(body)}\n}}"
+
+
+@v_args(inline=True)
+class functionMixin(helpersMixin, Transformer):
+    def __init__(self, variadic=None) -> None:
+        super().__init__()
+        self.variadic = variadic or {}
 
     def funcdef(self, name, generics, params, ret, body):
         r = f" -> {ret}" if ret else ""
@@ -212,23 +220,6 @@ class Pust(Transformer):
 
     def generics(self, *lifetimes):
         return "<" + ", ".join(map(str, lifetimes)) + ">"
-
-    def expr_stmt(self, val):
-        return f"{val};"
-
-    def funccall(self, name, args=None):
-        args = args or []
-        fixed = self.variadic.get(str(name))
-        if fixed is not None:
-            rest = ", ".join(map(str, args[fixed:]))
-            args = args[:fixed] + [f"&[{rest}]"]
-        return f"{name}({', '.join(map(str, args))})"
-
-    def return_stmt(self, returnval):
-        return f"return {returnval};"
-
-    def arguments(self, *c):
-        return list(c)
 
     def typedparam(self, *c):
         if len(c) == 2:
@@ -248,47 +239,77 @@ class Pust(Transformer):
         if any(x is not None for x in c):
             self.notimp("parameters after *args are not supported")
 
-    # ---------- external features ----------
-    def loop_stmt(self, body):
-        return f"loop {{\n{indent(body)}\n}}"
+    def arguments(self, *c):
+        return list(c)
 
+    def funccall(self, name, args=None):
+        args = args or []
+        fixed = self.variadic.get(str(name))
+        if fixed is not None:
+            rest = ", ".join(map(str, args[fixed:]))
+            args = args[:fixed] + [f"&[{rest}]"]
+        return f"{name}({', '.join(map(str, args))})"
+
+    def expr_stmt(self, val):
+        return f"{val};"
+
+    def return_stmt(self, returnval):
+        return f"return {returnval};"
+
+
+@v_args(inline=True)
+class macroMixin(Transformer):
     def macrocall(self, name, args=None):
         return f"{name}!({', '.join(map(str, args or []))})"
 
-    # ---------- fallback / missing rules ----------
+
+class fallbackMixin:
+    def __init__(self) -> None:
+        super().__init__()
+        self.missings = {}
 
     def __default__(self, data, children, meta):
         self.missings.setdefault(str(data), getattr(meta, "line", "?"))
         return Tree(data, children, meta)
 
 
-code = """
+@v_args(inline=True)
+class Pust(
+    assignmentMixin,
+    fileandSuiteMixin,
+    identifierLandLiteralMixin,
+    arithmeticMixin,
+    bitwiseMixin,
+    logicMixin,
+    comparisonMixin,
+    controlFlowMixin,
+    functionMixin,
+    macroMixin,
+    fallbackMixin,
+    Transformer,
+):
+    def __init__(self, variadic=None) -> None:
+        super().__init__()
+        self.variadic = variadic or {}
 
-
-def  pick<'a>(a: &'a str, b: &'a str) -> &'a str:
-    return b
-def add(a: i32, b: i32) -> i32:
-    return a + b
-
-def sum_all(first: i64, *rest: i64) -> i64:
-    return first + rest[0]
 
 def main():
-    x: i32 = 10
-    y: i32 = add(x, 5)
-    z: i32 = i.x
-    time.sleep(1)
-    name: &str = "pust"
-    letter: char = 'a'
-    if x == 10:
-        y = y * 2
+    import sys
+
+    if len(sys.argv) < 2:
+        print("OUT?")
+        sys.exit(1)
     else:
-        y = 0
-    total: i64 = sum_all(1, 2, 3)
-    println!("{} {} {} {}", y, name, letter, total)
-"""
-tree = parser.parse(code)
-p = Pust(variadic=find_variadic(tree))
-out = p.transform(tree)
-print(out)
-print(f"\n\nunknowns: {p.missings}")
+        with open(sys.argv[1], encoding="utf-8", mode="r") as f:
+            code = f.read()
+        if not code.endswith("\n"):
+            code += "\n"
+        tree = parser.parse(code)
+        p = Pust(variadic=find_variadic(tree))
+        print(p.transform(tree))
+        if p.missings:
+            print(f"unknowns: {p.missings}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

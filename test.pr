@@ -1,0 +1,19 @@
+def  pick<'a>(a: &'a str, b: &'a str) -> &'a str:
+    return b
+def add(a: i32, b: i32) -> i32:
+    return a + b
+
+def sum_all(first: i64, *rest: i64) -> i64:
+    return first + rest[0]
+
+def main():
+    x: i32 = 10
+    y: i32 = add(x, 5)
+    name: &str = "pust"
+    letter: char = 'a'
+    if x == 10:
+        y = y * 2
+    else:
+        y = 0
+    total: i64 = sum_all(1, 2, 3)
+    println!("{} {} {} {}", y, name, letter, total)
